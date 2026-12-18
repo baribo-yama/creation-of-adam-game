@@ -1,76 +1,119 @@
+const DOT_RADIUS = 8;
+const ENEMY_SPEED = 2;           // px/frame
+const GLOW_GROWTH = 15;          // px/frame
+const RETRY_DELAY_MS = 2000;
+
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
-const R = 8;       // point radius
-const SPEED = 2;   // enemy px/frame
+const retryButton = document.getElementById('retry');
 
-function resize() {
+const player = { x: 0, y: 0, image: loadImage('images/player-adam-hand.jpg') };
+const enemy = { x: 0, y: 0, image: loadImage('images/enemy-god-hand.jpg') };
+let isGameOver = false;
+let glowRadius = 0;
+
+function loadImage(src) {
+  const image = new Image();
+  image.src = src;
+  return image;
+}
+
+function resizeCanvas() {
   canvas.width = innerWidth;
   canvas.height = innerHeight;
 }
-resize();
-addEventListener('resize', resize);
 
-const player = { x: canvas.width / 2, y: canvas.height / 2 };
-const enemy = { x: 0, y: 0 };
-let over = false;
-let glow = 0;
+// ---- update ----
 
-const retry = document.getElementById('retry');
-retry.addEventListener('click', () => location.reload());
+function update() {
+  if (isGameOver) return;
 
+  const dx = player.x - enemy.x;
+  const dy = player.y - enemy.y;
+  const distance = Math.hypot(dx, dy);
+
+  if (distance <= DOT_RADIUS * 2) {
+    endGame();
+    return;
+  }
+  enemy.x += (dx / distance) * ENEMY_SPEED;
+  enemy.y += (dy / distance) * ENEMY_SPEED;
+}
+
+function endGame() {
+  isGameOver = true;
+  setTimeout(() => { retryButton.hidden = false; }, RETRY_DELAY_MS);
+}
+
+// ---- draw ----
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawDot(player, '#4af');
+  drawDot(enemy, '#f44');
+  drawPlayerImage();
+  drawEnemyImage();
+  if (isGameOver) drawGameOver();
+}
+
+function drawDot(point, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(point.x, point.y, DOT_RADIUS, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function isLoaded(image) {
+  return image.complete && image.naturalWidth > 0;
+}
+
+// image's left edge at the dot, vertically centered
+function drawPlayerImage() {
+  if (!isLoaded(player.image)) return;
+  ctx.drawImage(player.image, player.x, player.y - player.image.height / 2);
+}
+
+// image's right edge at the dot, vertically centered
+function drawEnemyImage() {
+  if (!isLoaded(enemy.image)) return;
+  ctx.drawImage(enemy.image, enemy.x - enemy.image.width, enemy.y - enemy.image.height / 2);
+}
+
+function drawGameOver() {
+  const centerX = canvas.width / 2;
+  const centerY = canvas.height / 2;
+
+  // glow expanding from the screen center
+  glowRadius += GLOW_GROWTH;
+  const glow = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, glowRadius);
+  glow.addColorStop(0, 'rgba(255, 240, 150, 1)');
+  glow.addColorStop(1, 'rgba(255, 240, 150, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = '#fff';
+  ctx.font = '48px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('GAME OVER', centerX, centerY);
+}
+
+// ---- main ----
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+resizeCanvas();
+player.x = canvas.width / 2;
+player.y = canvas.height / 2;
+
+addEventListener('resize', resizeCanvas);
 canvas.addEventListener('mousemove', e => {
   player.x = e.clientX;
   player.y = e.clientY;
 });
+retryButton.addEventListener('click', () => location.reload());
 
-function dot(p, color) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(p.x, p.y, R, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-// 敵の手画像・ユーザーの手画像
-const playerImg = new Image();
-playerImg.src = 'images/player-adam-hand.jpg';
-const enemyImg = new Image();
-enemyImg.src = 'images/enemy-god-hand.jpg';
-
-function loop() {
-  if (!over) {
-    const dx = player.x - enemy.x, dy = player.y - enemy.y;
-    const d = Math.hypot(dx, dy);
-    if (d <= R * 2) {
-      over = true;
-      setTimeout(() => { retry.hidden = false; }, 2000);
-    } else {
-      enemy.x += dx / d * SPEED;
-      enemy.y += dy / d * SPEED;
-    }
-  }
-
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  dot(player, '#4af');
-  dot(enemy, '#f44');
-  // player image: right edge at the dot; enemy image: left edge at the dot
-  if (playerImg.complete && playerImg.naturalWidth)
-    ctx.drawImage(playerImg, player.x, player.y - playerImg.height / 2);
-  if (enemyImg.complete && enemyImg.naturalWidth)
-    ctx.drawImage(enemyImg, enemy.x - enemyImg.width, enemy.y - enemyImg.height / 2);
-  if (over) {
-    // glow expands from screen center
-    glow += 15;
-    const cx = canvas.width / 2, cy = canvas.height / 2;
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, glow);
-    g.addColorStop(0, 'rgba(255, 240, 150, 1)');
-    g.addColorStop(1, 'rgba(255, 240, 150, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#fff';
-    ctx.font = '48px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('GAME OVER', canvas.width / 2, canvas.height / 2);
-  }
-  requestAnimationFrame(loop);
-}
 loop();
