@@ -1,0 +1,6 @@
+body { margin: 0; background: white; overflow: hidden; }
+canvas {
+  display: block;
+  cursor: none;
+  background: url('./images/bg-creation-of-adam.jpg') center / cover no-repeat;
+}
